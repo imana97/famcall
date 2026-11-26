@@ -1,9 +1,15 @@
-import { createPrivateKey, randomUUID, sign } from "node:crypto";
+import { createHash, createPrivateKey, randomUUID, sign } from "node:crypto";
 import { connect, type IncomingHttpHeaders } from "node:http2";
-import { FieldValue, getFirestore, type DocumentSnapshot } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, type DocumentReference, type DocumentSnapshot } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { defineSecret } from "firebase-functions/params";
 import type { CallRecord } from "@famcall/core";
+import {
+  isFreshMissedCall,
+  MISSED_NOTIFICATION_TTL_MS,
+  missedAndroidPush,
+  missedApplePush,
+} from "./missedNotification";
 
 const apnsKey = defineSecret("APNS_PRIVATE_KEY");
 const apnsKeyId = defineSecret("APNS_KEY_ID");
@@ -56,7 +62,7 @@ function apnsJwt() {
   return jwtCache.value;
 }
 
-async function sendApns(device: DocumentSnapshot, call: CallRecord) {
+async function sendApns(device: DocumentSnapshot, call: CallRecord, kind: "voip" | "alert" = "voip") {
   const data = device.data()!;
   const host =
     data.apnsEnvironment === "sandbox"
@@ -71,11 +77,11 @@ async function sendApns(device: DocumentSnapshot, call: CallRecord) {
           ":method": "POST",
           ":path": "/3/device/" + data.token,
           authorization: "bearer " + apnsJwt(),
-          "apns-push-type": "voip",
-          "apns-topic": "com.silvergridtech.famcall.voip",
+          "apns-push-type": kind,
+          "apns-topic": "com.silvergridtech.famcall" + (kind === "voip" ? ".voip" : ""),
           "apns-priority": "10",
-          "apns-expiration": "0",
-          "apns-id": call.id,
+          "apns-expiration": kind === "voip" ? "0" : String(Math.floor(((call.endedAtMs ?? 0) + MISSED_NOTIFICATION_TTL_MS) / 1000)),
+          ...(kind === "voip" ? { "apns-id": call.id } : { "apns-collapse-id": call.id }),
         });
         let headers: IncomingHttpHeaders = {};
         let body = "";
@@ -98,7 +104,7 @@ async function sendApns(device: DocumentSnapshot, call: CallRecord) {
           }
           resolve({ status: Number(headers[":status"]), reason });
         });
-        req.end(JSON.stringify({ incomingCall: incomingEvent(call) }));
+        req.end(JSON.stringify(kind === "voip" ? { incomingCall: incomingEvent(call) } : missedApplePush(call)));
       },
     );
     if (result.status === 200) return;
@@ -193,4 +199,68 @@ export async function deliverEnded(call: CallRecord) {
     },
     45_000,
   );
+}
+
+
+type DeliveryLease = { id: string; until: number; sent?: true };
+type MissedDeliveryData = CallRecord & { missedPush?: Record<string, DeliveryLease> };
+const MISS_PUSH_LEASE_MS = 90_000;
+
+export async function deliverMissed(ref: DocumentReference) {
+  if (process.env.FUNCTIONS_EMULATOR === "true") return;
+  const call = (await ref.get()).data() as CallRecord | undefined;
+  if (!isFreshMissedCall(call, Date.now())) return;
+  const db = ref.firestore;
+  // Share the existing 60-day TTL policy for the devices collection without
+  // mixing ordinary alert tokens with ringing/VoIP tokens.
+  const list = await db.collection("users/" + call.calleeId + "/devices").get();
+  const uniqueTokens = new Set<string>();
+  const eligible = list.docs.filter(device => {
+    const { token, invalidated, expiresAt, type } = device.data();
+    if (invalidated || typeof token !== "string" || !["FCM_ALERT", "APNS_ALERT"].includes(type) ||
+        Number(expiresAt?.toMillis()) <= Date.now() || !expiresAt || uniqueTokens.has(token)) return false;
+    uniqueTokens.add(token);
+    return true;
+  });
+
+  // A Firestore event can be redelivered, including after partial provider
+  // failure. Persist successful attempts per destination. Provider collapse/tag
+  // additionally coalesces a replay after an ambiguous network result.
+  for (const device of eligible) {
+    const data = device.data();
+    const key = createHash("sha256").update(device.id).digest("hex");
+    const lease = { id: randomUUID(), until: Date.now() + MISS_PUSH_LEASE_MS };
+    const field = "missedPush." + key;
+    const claimed = await db.runTransaction(async transaction => {
+      const [latest, registration, deleting, blocked] = await transaction.getAll(
+        ref, device.ref, db.doc("accountDeletions/" + call.calleeId),
+        db.doc("users/" + call.calleeId + "/blocked/" + call.callerPhone),
+      );
+      const current = latest.data() as MissedDeliveryData | undefined;
+      if (!isFreshMissedCall(current, Date.now()) || deleting.exists || blocked.exists ||
+          !registration.updateTime?.isEqual(device.updateTime!)) return false;
+      const existing = current.missedPush?.[key];
+      if (existing?.sent) return false;
+      if (existing && existing.until > Date.now()) throw new Error("Missed-call alert delivery lease is active.");
+      transaction.update(ref, field, lease);
+      return true;
+    });
+    if (!claimed) continue;
+    try {
+      if (data.type === "FCM_ALERT")
+        await sendFcm([device], missedAndroidPush(call), Math.max(0, (call.endedAtMs ?? 0) + MISSED_NOTIFICATION_TTL_MS - Date.now()));
+      else await sendApns(device, call, "alert");
+      await db.runTransaction(async transaction => {
+        const current = (await transaction.get(ref)).data() as MissedDeliveryData | undefined;
+        if (current?.missedPush?.[key]?.id === lease.id)
+          transaction.update(ref, field, { ...lease, sent: true });
+      });
+    } catch (error) {
+      await db.runTransaction(async transaction => {
+        const current = (await transaction.get(ref)).data() as MissedDeliveryData | undefined;
+        if (current?.missedPush?.[key]?.id === lease.id) transaction.update(ref, field, FieldValue.delete());
+      });
+      throw error;
+    }
+  }
 }

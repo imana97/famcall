@@ -180,4 +180,7 @@ export const en = {
   noEmergency: "FamCall does not support emergency calls.",
   contactsPermission: "Choose someone from your contacts to add to FamCall.",
   testBuild: "Local testing build",
+  "missedCallAlerts": "Missed-call alerts",
+  "missedCallAlertsDetail": "Enable phone notifications for unanswered FamCall calls.",
+  "missedCallAlertsEnabled": "Missed-call notifications are enabled.",
 } as const;

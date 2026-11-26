@@ -173,5 +173,8 @@ export const ar = {
   "version": "الإصدار {version}",
   "noEmergency": "لا يدعم FamCall مكالمات الطوارئ.",
   "contactsPermission": "اختر شخصًا من جهات اتصالك لإضافته إلى FamCall.",
-  "testBuild": "نسخة اختبار محلية"
+  "testBuild": "نسخة اختبار محلية",
+  "missedCallAlerts": "تنبيهات المكالمات الفائتة",
+  "missedCallAlertsDetail": "فعّل إشعارات الهاتف لمكالمات FamCall التي لم تُجب عنها.",
+  "missedCallAlertsEnabled": "إشعارات المكالمات الفائتة مفعّلة.",
 } satisfies Record<keyof typeof en, string>;

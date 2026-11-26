@@ -173,5 +173,8 @@ export const hi = {
   "version": "वर्शन {version}",
   "noEmergency": "FamCall से आपातकालीन कॉल नहीं की जा सकती।",
   "contactsPermission": "FamCall में जोड़ने के लिए अपने संपर्कों में से किसी को चुनें।",
-  "testBuild": "स्थानीय परीक्षण बिल्ड"
+  "testBuild": "स्थानीय परीक्षण बिल्ड",
+  "missedCallAlerts": "मिस्ड कॉल की सूचनाएँ",
+  "missedCallAlertsDetail": "अनुत्तरित FamCall कॉल के लिए फ़ोन सूचनाएँ चालू करें।",
+  "missedCallAlertsEnabled": "मिस्ड कॉल की सूचनाएँ चालू हैं।",
 } satisfies Record<keyof typeof en, string>;

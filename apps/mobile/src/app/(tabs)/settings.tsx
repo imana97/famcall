@@ -1,13 +1,14 @@
 import { HapticPressable as Pressable } from "../../components/HapticPressable";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, View } from "react-native";
-import { ArrowLeft, ChevronRight, Info, Languages, LogOut, Mail, Phone, Shield, Trash2, UserRound, UserRoundX, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, BellRing, ChevronRight, Info, Languages, LogOut, Mail, Phone, Shield, Trash2, UserRound, UserRoundX, type LucideIcon } from "lucide-react-native";
 import { nativeApplicationVersion, nativeBuildVersion } from "expo-application";
 import { router } from "expo-router";
 import { displayPhone, isTerminal } from "@famcall/core";
 import { ErrorBanner, Label, Page, useTheme } from "../../components/ui";
 import { useCalling } from "../../state/Calling";
 import { errorMessage } from "../../services/errors";
+import { enableMissedAlerts, useMissedAlertsSupported } from "../../services/missedAlertRegistration";
 import { useSession } from "../../state/Session";
 import { useCallReadiness } from "../../state/CallReadiness";
 import { t } from "../../i18n";
@@ -59,9 +60,11 @@ export default function Settings() {
   const { language, preference } = useLanguage();
   const c = useTheme();
   const { user } = useSession();
+  const missedAlertsSupported = useMissedAlertsSupported(user?.uid);
   const { canCall } = useCallReadiness();
   const { call, logOut } = useCalling();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [enablingAlerts, setEnablingAlerts] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const inCall = !!call && !isTerminal(call.status);
   const version = (nativeApplicationVersion ?? "—") +
@@ -78,6 +81,16 @@ export default function Settings() {
     } finally {
       setLoggingOut(false);
     }
+  }
+  async function handleMissedAlerts() {
+    if (enablingAlerts) return;
+    setEnablingAlerts(true);
+    setActionError(null);
+    try {
+      const granted = await enableMissedAlerts();
+      if (granted) Alert.alert(t("missedCallAlerts"), t("missedCallAlertsEnabled"));
+    } catch { setActionError(t("setupRequestError")); }
+    finally { setEnablingAlerts(false); }
   }
   function openLink(url: string) {
     void Linking.openURL(url).catch(error => setActionError(errorMessage(error)));
@@ -104,6 +117,10 @@ export default function Settings() {
       <SettingsRow title={t("callingSetup")} icon={Phone} testID="calling-settings"
         detail={t(canCall ? "callingReady" : "callingSetupNeeded")}
         onPress={() => router.push("/calling-setup")} />
+      {missedAlertsSupported &&
+        <SettingsRow title={t("missedCallAlerts")} icon={BellRing} testID="missed-call-alert-settings"
+          busy={enablingAlerts} disabled={inCall || loggingOut}
+          detail={t("missedCallAlertsDetail")} onPress={() => void handleMissedAlerts()} />}
       <SettingsRow title={t("language")} icon={Languages} detail={preference === "system" ? `${t("systemLanguage")} · ${languageName(language)}` : languageName(language)} testID="language-settings" onPress={() => router.push("/language")} />
       <SettingsRow title={t("blocked")} icon={UserRoundX} onPress={() => router.push("/blocked")} />
       <SettingsRow title={t("support")} icon={Mail} onPress={() => openLink("mailto:info@silvergridtech.com")} />

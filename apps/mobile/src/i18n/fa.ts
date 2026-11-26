@@ -174,4 +174,7 @@ export const fa = {
   noEmergency: "FamCall از تماس با خدمات اضطراری پشتیبانی نمی‌کند.",
   contactsPermission: "برای افزودن مخاطب به FamCall، او را از مخاطبان گوشی انتخاب کنید.",
   testBuild: "نسخه آزمایشی محلی",
+  "missedCallAlerts": "اعلان تماس‌های ازدست‌رفته",
+  "missedCallAlertsDetail": "اعلان گوشی برای تماس‌های بی‌پاسخ فم‌کال را فعال کنید.",
+  "missedCallAlertsEnabled": "اعلان تماس‌های ازدست‌رفته فعال است.",
 } satisfies Record<keyof typeof en, string>;

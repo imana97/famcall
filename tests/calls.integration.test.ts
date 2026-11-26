@@ -257,6 +257,48 @@ describe.skipIf(!enabled)(
       ).toBe("missed");
       expect((await start(a, b)).result?.status).toBe("ringing");
     }, 30_000);
+    it("authorizes one callback to the original caller from a missed notification", async () => {
+      const [caller, recipient, outsider] = await Promise.all([user(), user(), user()]);
+      const first = (await start(caller, recipient)).result.id;
+      await getFirestore(app!).doc("calls/" + first).update({ ringExpiresAtMs: Date.now() - 1000 });
+      expect((await callApi(recipient, "updateCall", { callId: first, action: "end" })).result?.status).toBe("missed");
+      expect((await callApi(recipient, "missedAlertAvailability", {})).result).toEqual({ supported: true });
+      expect((await callApi(recipient, "resolveMissedCallback", { callId: first })).result?.callerId).toBe(caller.uid);
+      expect((await callApi(caller, "resolveMissedCallback", { callId: first })).error?.status).toBe("FAILED_PRECONDITION");
+      expect((await callApi(outsider, "resolveMissedCallback", { callId: first })).error?.status).toBe("FAILED_PRECONDITION");
+      const ids = [randomUUID(), randomUUID()];
+      callIds.push(...ids);
+      const responses = await Promise.all(ids.map(requestId =>
+        callApi(recipient, "startCall", { requestId, phone: caller.phone, missedCallId: first })
+      ));
+      const result = responses.find(value => value.result)?.result;
+      expect(responses.filter(value => value.result)).toHaveLength(1);
+      expect(result).toMatchObject({ callerId: recipient.uid, calleeId: caller.uid, status: "ringing" });
+      expect(result.id).not.toBe(first);
+      expect(responses.find(value => value.error)?.error.status).toBe("FAILED_PRECONDITION");
+      expect((await callApi(recipient, "resolveMissedCallback", { callId: first })).error?.status).toBe("FAILED_PRECONDITION");
+    }, 30_000);
+
+    it("uses separate ordinary and VoIP device tokens and invalidates both on sign-out", async () => {
+      const [a, b] = await Promise.all([user(), user()]);
+      const installationId = randomUUID();
+      const ordinary = { userId: a.uid, installationId, sequence: 2, token: "test-alert-token-not-real", type: "APNS_ALERT" };
+      const db = getFirestore(app!);
+      const device = db.doc("users/" + a.uid + "/devices/" + installationId);
+      const alert = db.doc("users/" + a.uid + "/devices/" + installationId + "-missed");
+      expect((await callApi(a, "registerDevice", { ...ordinary, sequence: 1, token: "test-voip-token-not-real", type: "APNS_VOIP" })).result?.ok).toBe(true);
+      expect((await callApi(b, "registerMissedAlertDevice", ordinary)).error?.status).toBe("PERMISSION_DENIED");
+      expect((await callApi(a, "registerMissedAlertDevice", ordinary)).result?.ok).toBe(true);
+      expect((await device.get()).data()?.type).toBe("APNS_VOIP");
+      expect((await alert.get()).data()?.type).toBe("APNS_ALERT");
+      expect((await callApi(a, "unregisterDevice", { installationId, sequence: 3 })).result?.ok).toBe(true);
+      expect((await device.get()).data()).toMatchObject({ invalidated: true, sequence: 3 });
+      expect((await alert.get()).data()).toMatchObject({ invalidated: true, sequence: 3 });
+      expect((await callApi(a, "registerMissedAlertDevice", ordinary)).result?.ok).toBe(true);
+      expect((await alert.get()).data()).toMatchObject({ invalidated: true, sequence: 3 });
+      expect((await alert.get()).data()?.token).toBeUndefined();
+    }, 30_000);
+
     it("renews only a participant's live lease and cannot resurrect an expired lease", async () => {
       const [a, b, outsider] = await Promise.all([user(), user(), user()]);
       const {result} = await start(a, b);

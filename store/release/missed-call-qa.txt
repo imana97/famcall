@@ -1,0 +1,34 @@
+FamCall missed-call alert QA
+==========================
+
+This feature checks backend support before showing Settings > Missed-call alerts
+or registering a token. A TestFlight build pointed at the old production
+backend does not opt anyone in, send an alert, or automatically place calls.
+
+The backend change requires a separate rollout decision. A staging environment
+needs its own Firebase Auth, Firestore, Functions and app configuration.
+Verify FCM for the Android app and the ordinary APNs topic and entitlement for
+the iOS app; the existing VoIP token is not an ordinary APNs token. iOS
+TestFlight uses production APNs. No new mobile dependency or TTL policy is
+needed: ordinary alert registrations use the existing 60-day devices TTL.
+Calling still works when alert permission is denied.
+
+Physical device checklist (two signed-in accounts on test devices):
+1. On the recipient, grant alerts in Settings > Missed-call alerts. On Android
+   with existing notifications enabled, the dedicated channel registers
+   automatically. Keep the sender unlocked and recipient backgrounded.
+2. Dial from the sender, do not answer, wait for the ringtone timeout and the
+   server's once-per-minute expiration sweep. Expect a single missed-call
+   alert on the recipient, never on the caller. The lock-screen copy does
+   not expose the caller's phone number.
+3. Tap it from the tray with the recipient app terminated and repeat from the
+   background using a new missed call. Expect one outgoing call to the
+   original caller via the ordinary call screen. Test parallel duplicate taps
+   on two recipient devices: only one callback should start.
+4. Verify answered calls, early cancellation, declines and failed attempts
+   do not result in a missed notification. A revoked OS grant suppresses
+   presentation. A signed-out recipient, an active call or missing microphone
+   permission must not cause a callback. A previously blocked caller must
+   not receive a return call.
+5. Check iOS and Android separately; an emulator cannot verify live APNs or
+   FCM. Firebase's local demo integration tests do not contact providers.

@@ -21,6 +21,7 @@ export default function CallScreen() {
     id: string;
     phone?: string;
     name?: string;
+    missedCallId?: string;
   }>();
   const { user, people } = useSession();
   const calling = useCalling();
@@ -41,9 +42,9 @@ export default function CallScreen() {
   useEffect(() => {
     if (params.id === "new" && params.phone && !began.current) {
       began.current = true;
-      void start(params.phone).catch(() => undefined);
+      void start(params.phone, params.missedCallId).catch(() => undefined);
     }
-  }, [params.id, params.phone]);
+  }, [params.id, params.phone, params.missedCallId]);
   useEffect(() => {
     if (!calling.connectedAt) return;
     const timer = setInterval(

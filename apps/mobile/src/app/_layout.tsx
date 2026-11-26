@@ -4,6 +4,7 @@ import { SessionProvider } from "../state/Session";
 import { CallingProvider } from "../state/Calling";
 import { CallReadinessProvider } from "../state/CallReadiness";
 import { useTheme } from "../components/ui";
+import { MissedCallNotifications } from "../components/MissedCallNotifications";
 import { LanguageProvider } from "../state/Language";
 export default function RootLayout() {
   return <LanguageProvider><LocaleProvider direction="ltr"><AppLayout /></LocaleProvider></LanguageProvider>;
@@ -15,6 +16,7 @@ function AppLayout() {
       <CallReadinessProvider>
       <CallingProvider>
         <StatusBar style="auto" />
+        <MissedCallNotifications />
         <Stack
           screenOptions={{
             headerShown: false,

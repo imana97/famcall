@@ -173,5 +173,8 @@ export const fr = {
   "version": "Version {version}",
   "noEmergency": "FamCall ne permet pas les appels d’urgence.",
   "contactsPermission": "Choisissez une personne dans vos contacts pour l’ajouter à FamCall.",
-  "testBuild": "Version de test locale"
+  "testBuild": "Version de test locale",
+  "missedCallAlerts": "Alertes d’appels manqués",
+  "missedCallAlertsDetail": "Activez les notifications du téléphone pour les appels FamCall sans réponse.",
+  "missedCallAlertsEnabled": "Les notifications d’appels manqués sont activées.",
 } satisfies Record<keyof typeof en, string>;

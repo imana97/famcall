@@ -173,5 +173,8 @@ export const ur = {
   "version": "ورژن {version}",
   "noEmergency": "FamCall ہنگامی کالوں کی سہولت نہیں دیتا۔",
   "contactsPermission": "FamCall میں شامل کرنے کے لیے اپنے رابطوں میں سے کسی کو منتخب کریں۔",
-  "testBuild": "مقامی ٹیسٹ بلڈ"
+  "testBuild": "مقامی ٹیسٹ بلڈ",
+  "missedCallAlerts": "چھوٹی ہوئی کالوں کی اطلاعات",
+  "missedCallAlertsDetail": "بے جواب FamCall کالوں کے لیے فون کی اطلاعات فعال کریں۔",
+  "missedCallAlertsEnabled": "چھوٹی ہوئی کالوں کی اطلاعات فعال ہیں۔",
 } satisfies Record<keyof typeof en, string>;

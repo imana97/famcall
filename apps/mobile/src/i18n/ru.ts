@@ -173,5 +173,8 @@ export const ru = {
   "version": "Версия {version}",
   "noEmergency": "FamCall не поддерживает экстренные вызовы.",
   "contactsPermission": "Выберите человека из контактов, чтобы добавить в FamCall.",
-  "testBuild": "Локальная тестовая сборка"
+  "testBuild": "Локальная тестовая сборка",
+  "missedCallAlerts": "Уведомления о пропущенных звонках",
+  "missedCallAlertsDetail": "Включите уведомления телефона о пропущенных звонках FamCall.",
+  "missedCallAlertsEnabled": "Уведомления о пропущенных звонках включены.",
 } satisfies Record<keyof typeof en, string>;

@@ -173,5 +173,8 @@ export const bn = {
   "version": "সংস্করণ {version}",
   "noEmergency": "FamCall-এ জরুরি কল করা যায় না।",
   "contactsPermission": "FamCall-এ যোগ করতে আপনার পরিচিতি থেকে কাউকে বেছে নিন।",
-  "testBuild": "স্থানীয় পরীক্ষামূলক সংস্করণ"
+  "testBuild": "স্থানীয় পরীক্ষামূলক সংস্করণ",
+  "missedCallAlerts": "মিসড কলের বিজ্ঞপ্তি",
+  "missedCallAlertsDetail": "উত্তর না দেওয়া FamCall কলের জন্য ফোনের বিজ্ঞপ্তি চালু করুন।",
+  "missedCallAlertsEnabled": "মিসড কলের বিজ্ঞপ্তি চালু আছে।",
 } satisfies Record<keyof typeof en, string>;

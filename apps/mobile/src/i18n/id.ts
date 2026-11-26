@@ -173,5 +173,8 @@ export const id = {
   "version": "Versi {version}",
   "noEmergency": "FamCall tidak mendukung panggilan darurat.",
   "contactsPermission": "Pilih seseorang dari kontak Anda untuk ditambahkan ke FamCall.",
-  "testBuild": "Versi pengujian lokal"
+  "testBuild": "Versi pengujian lokal",
+  "missedCallAlerts": "Notifikasi panggilan tak terjawab",
+  "missedCallAlertsDetail": "Aktifkan notifikasi ponsel untuk panggilan FamCall yang tak terjawab.",
+  "missedCallAlertsEnabled": "Notifikasi panggilan tak terjawab telah diaktifkan.",
 } satisfies Record<keyof typeof en, string>;
