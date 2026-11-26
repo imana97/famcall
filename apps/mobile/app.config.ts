@@ -131,6 +131,9 @@ const config: ExpoConfig = {
         includesCallsInRecents: false,
         iconTemplateIos: "./assets/callkit-icon.png",
         notificationIconAndroid: "./assets/notification-icon.png",
+        // Native CallKit/Telecom plays this only to the outgoing caller.
+        sounds: ["./assets/outgoing_ringback.wav"],
+        defaultDialtone: "outgoing_ringback.wav",
         cameraPermission: false,
         microphonePermission:
           "FamCall uses your microphone during voice calls.",
