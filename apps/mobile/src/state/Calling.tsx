@@ -31,6 +31,7 @@ import {
   queueCallEnd,
   restoreCallOutbox,
 } from "../services/callOutbox";
+import { noteCompletedCall } from "../services/reviewStorage";
 import { useSession } from "./Session";
 import { useCallReadiness } from "./CallReadiness";
 
@@ -333,6 +334,18 @@ export function CallingProvider({ children }: React.PropsWithChildren) {
     if (current.current.call) reportIncoming(current.current.call);
   });
   const uid = user?.uid;
+  const reviewCall = view.call;
+  const reviewConnectedAt = view.connectedAt;
+  useEffect(() => {
+    if (!uid || !reviewCall || reviewCall.status !== "ended" || reviewConnectedAt === null ||
+        (reviewCall.callerId !== uid && reviewCall.calleeId !== uid)) return;
+    noteCompletedCall(uid, {
+      id: reviewCall.id,
+      status: reviewCall.status,
+      connectedAt: reviewConnectedAt,
+      endedAt: reviewCall.endedAtMs ?? Date.now(),
+    });
+  }, [uid, reviewCall, reviewConnectedAt]);
   useEffect(() => {
     if (readiness.canCall) {
       refreshRegistration.current();

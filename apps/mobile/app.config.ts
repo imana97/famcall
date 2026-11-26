@@ -19,7 +19,7 @@ const config: ExpoConfig = {
   name: e2e ? "FamCall Test" : "FamCall",
   slug: "famcall",
   owner: "silvergrid",
-  version: "0.3.0",
+  version: "0.3.1",
   scheme: e2e ? "famcall-test" : "famcall",
   orientation: "portrait",
   userInterfaceStyle: "automatic",

@@ -21,6 +21,7 @@ import { database } from "../../services/firebase";
 import { errorMessage } from "../../services/errors";
 import { t } from "../../i18n";
 import { haptic } from "../../services/haptics";
+import { useCallReview } from "../../services/useCallReview";
 export default function People() {
   const c = useTheme();
   const { user, people, peopleLoaded, peopleError, error, refresh } = useSession();
@@ -32,6 +33,7 @@ export default function People() {
   const menuAnchor = useRef<ComponentRef<typeof View>>(null);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  useCallReview(user?.uid, menu === null && !swipedPhone && !removing && !search && !actionError && !error);
   useFocusEffect(useCallback(() => () => { setMenu(null); setSwipedPhone(null); }, []));
   function remove(person: Person) {
     if (!user) return;
