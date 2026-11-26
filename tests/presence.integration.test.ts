@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { deleteApp, initializeApp } from "firebase/app";
+import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from "firebase/firestore";
 
 const enabled = process.env.FAMCALL_FUNCTIONS_TEST === "1";
 const project = "demo-famcall";
@@ -81,17 +83,38 @@ describe.skipIf(!enabled)("presence phone accounts and rules", () => {
     expect(Number(lastSeen.fields.onlineUntilMs.integerValue)).toBe(0);
     expect(lastSeen.fields.lastSeenAtMs).toBeDefined();
 
-    expect((await activity(b, device2, 3, true, false)).result).toEqual({ enabled: false });
-    const hidden = await read(a, statusPath);
-    expect(hidden.fields.visible.booleanValue).toBe(false);
-    expect(hidden.fields.lastSeenAtMs).toBeUndefined();
-    expect(hidden.fields.enabled).toBeUndefined();
-    expect((await read(a, "users/" + b.uid + "/presencePrefs/visibility")).http).toBe(403);
-    expect((await read(b, "users/" + b.uid + "/presencePrefs/visibility")).fields.enabled.booleanValue).toBe(false);
-    expect(hidden.fields.onlineUntilMs).toBeUndefined();
-    expect((await activity(b, device1, 3, true)).result).toEqual({ enabled: false });
-    expect((await activity(b, device2, 4, true, true)).result).toEqual({ enabled: true });
-    expect((await read(a, statusPath)).fields.lastSeenAtMs).toBeDefined();
+    // Keep a viewer subscribed throughout both privacy changes. REST reads
+    // alone would not prove the existing viewer sees a server retraction.
+    const viewer = initializeApp({ projectId: project }, "presence-viewer");
+    const firestore = getFirestore(viewer);
+    connectFirestoreEmulator(firestore, "127.0.0.1", Number(firestoreHost.split(":")[1]), { mockUserToken: a.token });
+    let observed: Record<string, unknown> | undefined;
+    const unsubscribe = onSnapshot(doc(firestore, statusPath), { includeMetadataChanges: true }, snapshot => {
+      if (!snapshot.metadata.fromCache) observed = snapshot.data();
+    });
+    try {
+      await vi.waitFor(() => expect(observed?.visible).toBe(true), 5000);
+      expect((await activity(b, device2, 3, true, false)).result).toEqual({ enabled: false });
+      await vi.waitFor(() => {
+        expect(observed?.visible).toBe(false);
+        expect(observed?.lastSeenAtMs).toBeUndefined();
+        expect(observed?.onlineUntilMs).toBeUndefined();
+      }, 5000);
+      const hidden = await read(a, statusPath);
+      expect(hidden.fields.visible.booleanValue).toBe(false);
+      expect(hidden.fields.lastSeenAtMs).toBeUndefined();
+      expect(hidden.fields.enabled).toBeUndefined();
+      expect((await read(a, "users/" + b.uid + "/presencePrefs/visibility")).http).toBe(403);
+      expect((await read(b, "users/" + b.uid + "/presencePrefs/visibility")).fields.enabled.booleanValue).toBe(false);
+      expect(hidden.fields.onlineUntilMs).toBeUndefined();
+      expect((await activity(b, device1, 3, true)).result).toEqual({ enabled: false });
+      expect((await activity(b, device2, 4, true, true)).result).toEqual({ enabled: true });
+      await vi.waitFor(() => expect(observed?.lastSeenAtMs).toBeDefined(), 5000);
+      expect((await read(a, statusPath)).fields.lastSeenAtMs).toBeDefined();
+    } finally {
+      unsubscribe();
+      await deleteApp(viewer);
+    }
 
     expect((await call(b, "setBlocked", { phone: a.phone, blocked: true })).http).toBe(200);
     expect((await read(a, statusPath)).http).toBe(403);
