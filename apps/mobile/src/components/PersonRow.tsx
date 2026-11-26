@@ -4,14 +4,16 @@ import { ActivityIndicator, Animated, PanResponder, View } from "react-native";
 import { Pencil, Phone, Trash2 } from "lucide-react-native";
 import { displayPhone } from "@famcall/core";
 import type { Person } from "../state/Session";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
+import type { ContactPresence } from "../state/Presence";
 import { Avatar, Label, useTheme } from "./ui";
 import { haptic } from "../services/haptics";
 
 const actionWidth = 168;
 
-export function PersonRow({ person, open, busy, onOpenChange, onCall, onEdit, onRemove }: {
+export function PersonRow({ person, presence, open, busy, onOpenChange, onCall, onEdit, onRemove }: {
   person: Person;
+  presence?: ContactPresence;
   open: boolean;
   busy: boolean;
   onOpenChange: (open: boolean) => void;
@@ -20,6 +22,16 @@ export function PersonRow({ person, open, busy, onOpenChange, onCall, onEdit, on
   onRemove: () => void;
 }) {
   const c = useTheme();
+  const [expiredLease, setExpiredLease] = useState<number>();
+  useEffect(() => {
+    if (!presence || presence.onlineUntilMs <= Date.now()) return;
+    const timer = setTimeout(() => setExpiredLease(presence.onlineUntilMs), presence.onlineUntilMs - Date.now() + 20);
+    return () => clearTimeout(timer);
+  }, [presence]);
+  const online = !!presence && presence.onlineUntilMs !== expiredLease && presence.onlineUntilMs > 0;
+  const status = presence && (online ? t("presenceOnline") : t("presenceLastSeen", {
+    time: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(presence.lastSeenAtMs)),
+  }));
   const [translate] = useState(() => new Animated.Value(0));
   const origin = useRef(0);
   const dragged = useRef(false);
@@ -80,7 +92,7 @@ export function PersonRow({ person, open, busy, onOpenChange, onCall, onEdit, on
       style={{ transform: [{ translateX: translate }], backgroundColor: c.bg }}>
       <Pressable testID={"contact-" + person.phone} accessibilityRole="button"
         haptic={false}
-        accessibilityLabel={t("call", { name: person.name })} accessibilityState={{ busy, disabled: busy }}
+        accessibilityLabel={[t("call", { name: person.name }), status].filter(Boolean).join(", ")} accessibilityState={{ busy, disabled: busy }}
         accessibilityActions={[{ name: "edit", label: t("editPerson") }, { name: "remove", label: t("removePerson") }]}
         onAccessibilityAction={event => {
           if (busy) return;
@@ -94,6 +106,7 @@ export function PersonRow({ person, open, busy, onOpenChange, onCall, onEdit, on
         <View style={{ flex: 1, gap: 2 }}>
           <Label style={{ fontWeight: "500", fontSize: 18 }}>{person.name}</Label>
           <Label muted style={{ fontSize: 14 }}>{displayPhone(person.phone)}</Label>
+          {status && <View testID={"presence-" + person.phone}><Label muted style={{ fontSize: 13 }}>{status}</Label></View>}
         </View>
         {busy ? <ActivityIndicator color={c.primary} /> : <Phone size={20} color={c.primary} />}
       </Pressable>

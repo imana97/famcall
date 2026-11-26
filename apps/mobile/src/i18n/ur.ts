@@ -177,4 +177,9 @@ export const ur = {
   "missedCallAlerts": "چھوٹی ہوئی کالوں کی اطلاعات",
   "missedCallAlertsDetail": "بے جواب FamCall کالوں کے لیے فون کی اطلاعات فعال کریں۔",
   "missedCallAlertsEnabled": "چھوٹی ہوئی کالوں کی اطلاعات فعال ہیں۔",
+  presenceOnline: "آن لائن",
+  presenceLastSeen: "آخری بار فعال: {time}",
+  presenceSharing: "میری سرگرمی کی حالت دکھائیں",
+  presenceSharingDetails: "جن لوگوں نے ایک دوسرے کا نمبر محفوظ کیا ہے وہ آپ کی آن لائن حالت اور آخری سرگرمی دیکھ سکتے ہیں۔ اسے بند کرنے سے دونوں چھپ جائیں گی۔",
+  presenceUnavailable: "دستیاب نہیں",
 } satisfies Record<keyof typeof en, string>;

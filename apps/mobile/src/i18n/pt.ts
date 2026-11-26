@@ -177,4 +177,9 @@ export const pt = {
   "missedCallAlerts": "Alertas de chamadas perdidas",
   "missedCallAlertsDetail": "Ative as notificações do telefone para chamadas FamCall não atendidas.",
   "missedCallAlertsEnabled": "As notificações de chamadas perdidas estão ativadas.",
+  presenceOnline: "Online",
+  presenceLastSeen: "Visto por último: {time}",
+  presenceSharing: "Mostrar meu status de atividade",
+  presenceSharingDetails: "Quem tem o número um do outro salvo pode ver quando você está online ou esteve ativo pela última vez. Desative para ocultar ambos.",
+  presenceUnavailable: "Indisponível",
 } satisfies Record<keyof typeof en, string>;

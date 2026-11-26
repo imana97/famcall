@@ -177,4 +177,9 @@ export const bn = {
   "missedCallAlerts": "মিসড কলের বিজ্ঞপ্তি",
   "missedCallAlertsDetail": "উত্তর না দেওয়া FamCall কলের জন্য ফোনের বিজ্ঞপ্তি চালু করুন।",
   "missedCallAlertsEnabled": "মিসড কলের বিজ্ঞপ্তি চালু আছে।",
+  presenceOnline: "অনলাইন",
+  presenceLastSeen: "সর্বশেষ সক্রিয়: {time}",
+  presenceSharing: "আমার সক্রিয় অবস্থা দেখান",
+  presenceSharingDetails: "যাঁরা একে অপরের নম্বর সংরক্ষণ করেছেন তাঁরা আপনার অনলাইন অবস্থা বা সর্বশেষ সক্রিয় সময় দেখতে পারেন। বন্ধ করলে দুটোই লুকানো থাকবে।",
+  presenceUnavailable: "উপলব্ধ নয়",
 } satisfies Record<keyof typeof en, string>;

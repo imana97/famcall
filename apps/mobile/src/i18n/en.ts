@@ -183,4 +183,9 @@ export const en = {
   "missedCallAlerts": "Missed-call alerts",
   "missedCallAlertsDetail": "Enable phone notifications for unanswered FamCall calls.",
   "missedCallAlertsEnabled": "Missed-call notifications are enabled.",
+  presenceOnline: "Online",
+  presenceLastSeen: "Last seen {time}",
+  presenceSharing: "Show my activity status",
+  presenceSharingDetails: "People who have saved each other can see when you are online or were last active. Turning this off hides both.",
+  presenceUnavailable: "Unavailable",
 } as const;

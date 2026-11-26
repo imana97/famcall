@@ -13,6 +13,7 @@ import { defineSecret } from "firebase-functions/params";
 import { deliverIncoming, deliverEnded, deliverMissed, pushSecrets } from "./push";
 import { isFreshMissedCall } from "./missedNotification";
 import { z } from "zod";
+import { updatePresenceState, type PresenceState } from "./presence";
 import {
   HISTORY_DAYS,
   MAX_CALL_MS,
@@ -692,4 +693,65 @@ export const pruneHistory = onSchedule({ schedule: "every 24 hours", timeoutSeco
     await Promise.all(expired.docs.map(d => db.recursiveDelete(d.ref)));
     if (expired.size < 100) break;
   }
+});
+
+// Only an authenticated account may update its own projection. Clients cannot
+// write it directly, and private device leases are never exposed by rules.
+export const updatePresence = onCall(secure, async (request) => {
+  const { uid, phone: own } = await identity(request);
+  const event = parse(z.object({
+    userId: z.string().min(1).max(128), deviceId: z.string().uuid(), sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    active: z.boolean(), enabled: z.boolean().optional(),
+  }), request.data);
+  if (event.userId !== uid) throw new HttpsError("permission-denied", "Account changed.");
+  if (event.enabled !== undefined) await rateLimit(uid, "presence-settings", 10, 60_000);
+  const stateRef = db.doc("users/" + uid + "/presence/state");
+  const viewRef = db.doc("users/" + uid + "/presenceView/status");
+  const prefsRef = db.doc("users/" + uid + "/presencePrefs/visibility");
+  return db.runTransaction(async tx => {
+    const [deleting, state] = await tx.getAll(db.doc("accountDeletions/" + uid), stateRef);
+    if (deleting.exists) throw new HttpsError("permission-denied", "This account is being deleted.");
+    const result = updatePresenceState((state.data() ?? {}) as PresenceState, event, Date.now());
+    if (result.changed) {
+      tx.set(stateRef, result.state);
+      tx.set(viewRef, { ...result.view, phone: own });
+      if (event.enabled !== undefined) tx.set(prefsRef, { enabled: result.enabled });
+    }
+    return { enabled: result.enabled };
+  });
+});
+
+// Return identifiers only after confirming a mutual contact, not a lookup
+// result for arbitrary numbers. Firestore independently checks the same
+// access before returning or streaming any projection.
+export const resolvePresenceContacts = onCall(secure, async request => {
+  const { uid, phone: own } = await identity(request);
+  const { phones } = parse(z.object({ phones: z.array(z.string().max(32)).min(1).max(50) }), request.data);
+  const asked = [...new Set(phones.map(phone))].filter(number => number !== own);
+  if (!asked.length) return { contacts: [] };
+  await rateLimit(uid, "presence-lookup", 15, 60_000);
+  const saved = await db.getAll(...asked.map(number => db.doc("users/" + uid + "/contacts/" + number)));
+  const eligible = asked.filter((_, i) => saved[i]?.exists);
+  if (!eligible.length) return { contacts: [] };
+  const { users } = await getAuth().getUsers(eligible.map(phoneNumber => ({ phoneNumber })));
+  const candidates = users.flatMap(target => target.disabled || !target.phoneNumber || target.uid === uid
+    ? [] : [{ uid: target.uid, phone: target.phoneNumber }]);
+  if (!candidates.length) return { contacts: [] };
+  const contacts = await db.runTransaction(async tx => {
+    if ((await tx.get(db.doc("accountDeletions/" + uid))).exists)
+      throw new HttpsError("permission-denied", "This account is being deleted.");
+    const docs = await tx.getAll(...candidates.flatMap(other => [
+      db.doc("users/" + uid + "/contacts/" + other.phone),
+      db.doc("users/" + other.uid + "/contacts/" + own),
+      db.doc("users/" + uid + "/blocked/" + other.phone),
+      db.doc("users/" + other.uid + "/blocked/" + own),
+      db.doc("accountDeletions/" + other.uid),
+    ]));
+    return candidates.filter((_, i) => {
+      const j = i * 5;
+      return docs[j]?.exists && docs[j + 1]?.exists &&
+        !docs[j + 2]?.exists && !docs[j + 3]?.exists && !docs[j + 4]?.exists;
+    });
+  }, { readOnly: true });
+  return { contacts };
 });

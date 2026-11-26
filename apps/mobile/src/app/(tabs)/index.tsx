@@ -1,7 +1,7 @@
 import { HapticPressable as Pressable } from "../../components/HapticPressable";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, Modal, ScrollView, View, useWindowDimensions } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { Clock3, EllipsisVertical, Grid3X3, Plus, Settings2 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { deleteDoc, doc } from "@react-native-firebase/firestore";
@@ -22,9 +22,10 @@ import { errorMessage } from "../../services/errors";
 import { t } from "../../i18n";
 import { haptic } from "../../services/haptics";
 import { useCallReview } from "../../services/useCallReview";
+import { useContactPresence } from "../../state/Presence";
 export default function People() {
   const c = useTheme();
-  const { user, people, peopleLoaded, peopleError, error, refresh } = useSession();
+  const { user, people, peopleLoaded, peopleError, error, refresh, blocked, blockedLoaded } = useSession();
   const [swipedPhone, setSwipedPhone] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -54,6 +55,8 @@ export default function People() {
   const filtered = people.filter((p) =>
     (p.name + " " + p.phone).toLowerCase().includes(search.toLowerCase()),
   );
+  const focused = useIsFocused();
+  const presence = useContactPresence(people.filter(person => !blocked.includes(person.phone)).map(person => person.phone), focused && blockedLoaded);
   return (
     <View style={{ flex: 1 }}>
     <Page contentStyle={{ paddingTop: 0, paddingHorizontal: 16 }} headerStyle={{ paddingHorizontal: 16 }} header={
@@ -151,6 +154,7 @@ export default function People() {
           <PersonRow
             key={person.phone}
             person={person}
+            presence={presence[person.phone]}
             open={swipedPhone === person.phone}
             busy={removing === person.phone}
             onOpenChange={open => setSwipedPhone(open ? person.phone : null)}

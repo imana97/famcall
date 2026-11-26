@@ -177,4 +177,9 @@ export const id = {
   "missedCallAlerts": "Notifikasi panggilan tak terjawab",
   "missedCallAlertsDetail": "Aktifkan notifikasi ponsel untuk panggilan FamCall yang tak terjawab.",
   "missedCallAlertsEnabled": "Notifikasi panggilan tak terjawab telah diaktifkan.",
+  presenceOnline: "Online",
+  presenceLastSeen: "Terakhir aktif: {time}",
+  presenceSharing: "Tampilkan status aktivitas saya",
+  presenceSharingDetails: "Orang yang saling menyimpan nomor dapat melihat status online dan waktu terakhir Anda aktif. Nonaktifkan untuk menyembunyikan keduanya.",
+  presenceUnavailable: "Tidak tersedia",
 } satisfies Record<keyof typeof en, string>;

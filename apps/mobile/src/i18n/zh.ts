@@ -177,4 +177,9 @@ export const zh = {
   "missedCallAlerts": "未接来电提醒",
   "missedCallAlertsDetail": "为未接听的 FamCall 来电启用手机通知。",
   "missedCallAlertsEnabled": "未接来电通知已启用。",
+  presenceOnline: "在线",
+  presenceLastSeen: "上次在线：{time}",
+  presenceSharing: "显示我的活动状态",
+  presenceSharingDetails: "互相保存号码的联系人可以看到你在线或上次活动的时间。关闭后将隐藏这两项。",
+  presenceUnavailable: "不可用",
 } satisfies Record<keyof typeof en, string>;

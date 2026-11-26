@@ -177,4 +177,9 @@ export const ar = {
   "missedCallAlerts": "تنبيهات المكالمات الفائتة",
   "missedCallAlertsDetail": "فعّل إشعارات الهاتف لمكالمات FamCall التي لم تُجب عنها.",
   "missedCallAlertsEnabled": "إشعارات المكالمات الفائتة مفعّلة.",
+  presenceOnline: "متصل الآن",
+  presenceLastSeen: "آخر ظهور: {time}",
+  presenceSharing: "إظهار حالة نشاطي",
+  presenceSharingDetails: "يمكن للأشخاص الذين حفظوا أرقام بعضهم رؤية اتصالك وآخر ظهور لك. إيقاف هذا الخيار يخفيهما.",
+  presenceUnavailable: "غير متاح",
 } satisfies Record<keyof typeof en, string>;

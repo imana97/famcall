@@ -26,6 +26,29 @@ service cloud.firestore {
       }
       match /blocked/{id} { allow read: if owner(uid); allow write: if false; }
       match /devices/{id} { allow read, write: if false; }
+      match /presenceView/status {
+        function mutual(targetPhone) {
+          let viewer = request.auth.uid;
+          let viewerPhone = request.auth.token.phone_number;
+          return viewer != uid
+            && exists(/databases/$(database)/documents/users/$(viewer)/contacts/$(targetPhone))
+            && exists(/databases/$(database)/documents/users/$(uid)/contacts/$(viewerPhone))
+            && !exists(/databases/$(database)/documents/users/$(viewer)/blocked/$(targetPhone))
+            && !exists(/databases/$(database)/documents/users/$(uid)/blocked/$(viewerPhone))
+            && !exists(/databases/$(database)/documents/accountDeletions/$(uid));
+        }
+        function targetPhone() {
+          return get(/databases/$(database)/documents/users/$(uid)).data.phone;
+        }
+        allow get: if owner(uid) || (signedIn() && targetPhone() is string
+            && (resource == null || resource.data.phone == targetPhone()) && mutual(targetPhone()));
+        allow list, write: if false;
+      }
+      match /presence/{id} { allow read, write: if false; }
+      match /presencePrefs/visibility {
+        allow get: if owner(uid);
+        allow list, write: if false;
+      }
     }
     match /activeCalls/{uid} { allow get: if owner(uid); allow list, write: if false; }
     match /calls/{id} {

@@ -5,6 +5,7 @@ import { CallingProvider } from "../state/Calling";
 import { CallReadinessProvider } from "../state/CallReadiness";
 import { useTheme } from "../components/ui";
 import { MissedCallNotifications } from "../components/MissedCallNotifications";
+import { PresenceProvider } from "../state/Presence";
 import { LanguageProvider } from "../state/Language";
 export default function RootLayout() {
   return <LanguageProvider><LocaleProvider direction="ltr"><AppLayout /></LocaleProvider></LanguageProvider>;
@@ -13,6 +14,7 @@ function AppLayout() {
   const c = useTheme();
   return (
     <SessionProvider>
+      <PresenceProvider>
       <CallReadinessProvider>
       <CallingProvider>
         <StatusBar style="auto" />
@@ -37,6 +39,7 @@ function AppLayout() {
         </Stack>
       </CallingProvider>
       </CallReadinessProvider>
+      </PresenceProvider>
     </SessionProvider>
   );
 }

@@ -177,4 +177,9 @@ export const ru = {
   "missedCallAlerts": "Уведомления о пропущенных звонках",
   "missedCallAlertsDetail": "Включите уведомления телефона о пропущенных звонках FamCall.",
   "missedCallAlertsEnabled": "Уведомления о пропущенных звонках включены.",
+  presenceOnline: "В сети",
+  presenceLastSeen: "Последняя активность: {time}",
+  presenceSharing: "Показывать мой статус активности",
+  presenceSharingDetails: "Люди, сохранившие номера друг друга, могут видеть ваш статус и время последней активности. Отключите, чтобы скрыть оба.",
+  presenceUnavailable: "Недоступно",
 } satisfies Record<keyof typeof en, string>;

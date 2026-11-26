@@ -177,4 +177,9 @@ export const hi = {
   "missedCallAlerts": "मिस्ड कॉल की सूचनाएँ",
   "missedCallAlertsDetail": "अनुत्तरित FamCall कॉल के लिए फ़ोन सूचनाएँ चालू करें।",
   "missedCallAlertsEnabled": "मिस्ड कॉल की सूचनाएँ चालू हैं।",
+  presenceOnline: "ऑनलाइन",
+  presenceLastSeen: "आखिरी बार सक्रिय: {time}",
+  presenceSharing: "मेरी सक्रियता दिखाएँ",
+  presenceSharingDetails: "जिन लोगों ने एक-दूसरे का नंबर सहेजा है, वे आपका ऑनलाइन या पिछली सक्रियता का समय देख सकते हैं। बंद करने पर दोनों छिप जाएँगे।",
+  presenceUnavailable: "उपलब्ध नहीं",
 } satisfies Record<keyof typeof en, string>;
