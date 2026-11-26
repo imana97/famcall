@@ -1,0 +1,18 @@
+FamCall 0.3.1 • owner-only TestFlight
+===================================
+
+On iPhone, call another signed-in test account and listen for a repeating
+ringback tone before the call connects. Confirm the tone stops upon connection,
+cancellation, decline, or timeout. Check earpiece and speaker routes separately.
+
+The native store-review request targets the People screen after three distinct
+connected calls of at least 10 seconds across two local dates. It never asks
+whether the user liked the experience. The device limits attempts to one per
+90 days. Apple does not display StoreKit review prompts in TestFlight; verify
+eligibility and request wiring separately, not by expecting the real UI here.
+
+Missed-call alerts, tap-to-callback, and contact presence require a compatible
+backend. The beta does not activate them against the unchanged public backend.
+Use two consenting test accounts and a separately approved test backend for
+those physical-device checks. No public App Store or Play Store submission is
+part of this beta.
