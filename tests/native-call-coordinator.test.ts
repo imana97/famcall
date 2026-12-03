@@ -166,3 +166,77 @@ describe("native call startup and delayed actions", () => {
     expect(hooks.getActive).not.toHaveBeenCalled();
   });
 });
+
+describe("two native calls for one server call", () => {
+  // iOS: the foreground Firestore fallback and the VoIP push each report it.
+  const twin = (id: string) => ({ ...session(id), incomingCallEvent: { serverCallId: "server-shared" } } as CallSession);
+
+  it("dismisses the second ring and keeps the first", async () => {
+    const { coordinator, hooks } = fixture();
+    await coordinator.start();
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(added(twin("b")));
+    expect(hooks.adopt.mock.calls.map(([s]) => s.id)).toEqual(["a"]);
+    expect(hooks.dismiss).toHaveBeenCalledExactlyOnceWith("b");
+  });
+
+  it("does not decline the server call when the system ends the duplicate", async () => {
+    const { coordinator, hooks } = fixture();
+    await coordinator.start();
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(added(twin("b")));
+    coordinator.handle(ended(twin("b")));
+    expect(hooks.end).not.toHaveBeenCalled();
+    hooks.getActive.mockResolvedValue({ ...twin("a"), status: "connecting" } as CallSession);
+    coordinator.handle(answer("a")); await settle();
+    expect(hooks.answer).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), "request-a");
+  });
+
+  it("ignores an answer aimed at the dismissed duplicate", async () => {
+    const { coordinator, hooks } = fixture();
+    await coordinator.start();
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(added(twin("b")));
+    coordinator.handle(answer("b")); await settle();
+    expect(hooks.answer).not.toHaveBeenCalled();
+  });
+
+  it("ignores a duplicate's end even when its added event was never seen", async () => {
+    const { coordinator, hooks } = fixture();
+    await coordinator.start();
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(ended(twin("b")));
+    expect(hooks.end).not.toHaveBeenCalled();
+  });
+
+  it("dismisses a duplicate reported before local hangup storage is restored", async () => {
+    const storage = deferred<void>();
+    const { coordinator, hooks } = fixture(storage.promise);
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(added(twin("b")));
+    expect(hooks.dismiss).toHaveBeenCalledExactlyOnceWith("b");
+    const started = coordinator.start();
+    storage.resolve(); await started;
+    expect(hooks.adopt.mock.calls.map(([s]) => s.id)).toEqual(["a"]);
+  });
+
+  it("still declines when the user ends the only native call", async () => {
+    const { coordinator, hooks } = fixture();
+    await coordinator.start();
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(added(twin("b")));
+    coordinator.handle(ended(twin("b")));
+    coordinator.handle(ended(twin("a")));
+    expect(hooks.end).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "a" }));
+  });
+
+  it("rings a later call from the same caller normally", async () => {
+    const { coordinator, hooks } = fixture();
+    await coordinator.start();
+    coordinator.handle(added(twin("a")));
+    coordinator.handle(ended(twin("a")));
+    coordinator.handle(added(twin("c")));
+    expect(hooks.adopt.mock.calls.map(([s]) => s.id)).toEqual(["a", "c"]);
+    expect(hooks.dismiss).not.toHaveBeenCalled();
+  });
+});

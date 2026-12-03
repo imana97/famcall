@@ -23,6 +23,9 @@ export class NativeCallCoordinator {
   private waiting: NativeEvent[] = [];
   private muted = new Map<string, boolean>();
   private ended = new Set<string>();
+  /** Server call presented by each live native session this coordinator has seen. */
+  private serverIds = new Map<string, string>();
+  private duplicates = new Set<string>();
 
   constructor(private hooks: Hooks) {}
 
@@ -34,8 +37,10 @@ export class NativeCallCoordinator {
       this.waiting.splice(0).forEach(event => this.dispatch(event));
       if (this.hooks.getActiveId()) return;
       const session = await this.lookup();
-      if (session && this.usable(session))
+      if (session && this.usable(session)) {
+        this.remember(session);
         this.hooks.adopt(this.withMute(session));
+      }
     } catch (error) {
       if (!this.disposed) this.hooks.error(error);
     }
@@ -44,25 +49,48 @@ export class NativeCallCoordinator {
   handle(event: NativeEvent) {
     if (this.disposed) return;
     if (event.kind === "end") {
+      const id = event.event.id;
+      // iOS can hold two native calls for one server call (see the session
+      // branch). Answering one makes the system end the other; that is not the
+      // user declining, and the surviving native call still owns the server call.
+      const duplicate = this.duplicates.has(id) ||
+        !!this.original(id, event.event.session.incomingCallEvent?.serverCallId);
       this.revision++;
-      this.ended.add(event.event.id);
-      this.muted.delete(event.event.id);
-      if (this.latestSessionId === event.event.id) this.latestSessionId = null;
+      this.ended.add(id);
+      this.muted.delete(id);
+      this.serverIds.delete(id);
+      if (this.latestSessionId === id) this.latestSessionId = null;
+      if (duplicate) return;
       // End actions must not wait for storage restoration or a native lookup.
       this.hooks.end(event.event);
       return;
     }
     if (event.kind === "session") {
       this.revision++;
-      if (event.event.session.status === "ended") {
-        this.ended.add(event.event.session.id);
-        this.muted.delete(event.event.session.id);
-        if (this.latestSessionId === event.event.session.id) this.latestSessionId = null;
+      const session = event.event.session;
+      if (session.status === "ended") {
+        this.ended.add(session.id);
+        this.muted.delete(session.id);
+        this.serverIds.delete(session.id);
+        if (this.latestSessionId === session.id) this.latestSessionId = null;
+        return;
+      }
+      if (this.ended.has(session.id)) return;
+      if (this.original(session.id, session.incomingCallEvent?.serverCallId)) {
+        // The foreground Firestore fallback and a later VoIP push can each
+        // report the same server call, and iOS accepts both. Remove the second
+        // ring at once; left alone, its end would decline the real call.
+        this.ended.add(session.id);
+        this.duplicates.add(session.id);
+        this.hooks.dismiss(session.id);
         return;
       }
       const active = this.hooks.getActiveId();
-      if (this.ended.has(event.event.session.id) || (active && active !== event.event.session.id)) return;
-      this.latestSessionId = event.event.session.id;
+      if (active && active !== session.id) return;
+      this.latestSessionId = session.id;
+      this.remember(session);
+      for (const known of this.serverIds.keys())
+        if (known !== session.id && known !== active) this.serverIds.delete(known);
     } else if (event.kind === "mute" && !this.ended.has(event.event.id)) {
       this.muted.set(event.event.id, event.event.isMuted);
     }
@@ -91,6 +119,7 @@ export class NativeCallCoordinator {
       // happens to be active when the asynchronous read finally returns.
       if (!session || session.id !== id || !this.usable(session)) return;
       const current = this.withMute(session);
+      this.remember(session);
       this.hooks.adopt(current);
       this.hooks.answer(current, requestId);
     } catch (error) {
@@ -120,6 +149,20 @@ export class NativeCallCoordinator {
     return null;
   }
 
+  private remember(session: CallSession) {
+    const serverId = session.incomingCallEvent?.serverCallId;
+    if (serverId) this.serverIds.set(session.id, serverId);
+  }
+
+  /** Another live native call that already presents this server call, if any. */
+  private original(nativeId: string, serverId: string | undefined): string | null {
+    if (!serverId) return null;
+    for (const candidate of [this.hooks.getActiveId(), this.latestSessionId])
+      if (candidate && candidate !== nativeId && !this.ended.has(candidate) &&
+          this.serverIds.get(candidate) === serverId) return candidate;
+    return null;
+  }
+
   private usable(session: CallSession) {
     if (this.disposed || session.status === "ended" || this.ended.has(session.id)) return false;
     const id = session.incomingCallEvent?.serverCallId;
@@ -141,5 +184,7 @@ export class NativeCallCoordinator {
     this.waiting = [];
     this.muted.clear();
     this.ended.clear();
+    this.serverIds.clear();
+    this.duplicates.clear();
   }
 }
